@@ -1,6 +1,8 @@
 # Remio
 
-Debloated Stremio desktop shell built with Tauri. Quicker startup and less jank. macOS and Linux only atm.
+Debloated Stremio desktop shell built with Tauri.
+
+Compared to the official shell, it has quicker startup, faster navigation, and lower memory footprint.
 
 ## Requirements
 
@@ -31,4 +33,4 @@ bun run build
 
 ## Status
 
-Video output is implemented on macOS and Linux. Windows currently plays audio only.
+macOS and Linux work. Windows support is planned.
