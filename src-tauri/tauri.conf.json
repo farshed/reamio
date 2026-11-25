@@ -30,7 +30,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZFNzU2N0IzQzc1QkM3REIKUldUYngxdkhzMmQxYm4vOGs1WUFITTdFWnZJVGtqL1JUWVp6T2ZaU2RlSjZrTm1OUXhVM2ZtUHMK",
-      "endpoints": ["https://github.com/farshed/stremio-reloaded/releases/latest/download/latest.json"],
+      "endpoints": ["https://github.com/farshed/remio/releases/latest/download/latest.json"],
       "requireSignedVersion": true
     }
   }

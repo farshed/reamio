@@ -51,7 +51,9 @@ jobs:
         with:
           workspaces: src-tauri
       - name: Install libmpv and ffmpeg
-        run: brew install mpv ffmpeg pkgconf
+        run: |
+          brew install mpv ffmpeg pkgconf
+          echo "MPV_LIB_DIR=$(brew --prefix mpv)/lib" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile
       - name: Fetch sidecars
         run: bun run sidecars

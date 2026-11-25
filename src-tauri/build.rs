@@ -19,12 +19,18 @@ fn link_libmpv() {
         println!("cargo:rustc-link-search=native={dir}");
         return;
     }
-    let Ok(output) = Command::new("pkg-config").args(["--libs-only-L", "mpv"]).output() else {
-        return;
+    let output = match Command::new("pkg-config").args(["--libs-only-L", "mpv"]).output() {
+        Ok(output) if output.status.success() => output,
+        Ok(output) => return warn_mpv_not_found(String::from_utf8_lossy(&output.stderr).trim()),
+        Err(err) => return warn_mpv_not_found(&err.to_string()),
     };
     for dir in String::from_utf8_lossy(&output.stdout).split_whitespace() {
         if let Some(dir) = dir.strip_prefix("-L") {
             println!("cargo:rustc-link-search=native={dir}");
         }
     }
+}
+
+fn warn_mpv_not_found(reason: &str) {
+    println!("cargo:warning=pkg-config could not find mpv, so set MPV_LIB_DIR if linking fails: {reason}");
 }

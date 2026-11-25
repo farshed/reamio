@@ -147,7 +147,9 @@ async function sign(path: string, extra: string[] = []) {
 
 async function signApp() {
   for (const entry of await readdir(frameworksDir)) await sign(join(frameworksDir, entry));
+  const mainExecutable = (await $`plutil -extract CFBundleExecutable raw ${join(app, "Contents", "Info.plist")}`.text()).trim();
   for (const entry of await readdir(macosDir)) {
+    if (entry === mainExecutable) continue;
     const path = join(macosDir, entry);
     if (!identity && (await $`codesign --verify ${path}`.nothrow().quiet()).exitCode === 0) continue;
     await sign(path, entry === "node" ? ["--entitlements", nodeEntitlements] : []);
