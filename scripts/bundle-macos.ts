@@ -15,6 +15,8 @@ const macosDir = join(app, "Contents", "MacOS");
 const frameworksDir = join(app, "Contents", "Frameworks");
 const dmg = join(bundleDir, "dmg", `${productName}_${version}_${process.arch}.dmg`);
 const nodeEntitlements = join(root, "src-tauri", "node.entitlements");
+const updateArchive = join(bundleDir, "macos", `${productName}.app.tar.gz`);
+const canSignUpdates = Boolean(process.env.TAURI_SIGNING_PRIVATE_KEY || process.env.TAURI_SIGNING_PRIVATE_KEY_PATH);
 
 const identity = process.env.MACOS_SIGNING_IDENTITY;
 const notarization = {
@@ -198,6 +200,14 @@ async function makeDmg() {
   console.log(`disk image: ${dmg}`);
 }
 
+async function makeUpdateArchive() {
+  await rm(updateArchive, { force: true });
+  await $`tar -czf ${updateArchive} -C ${dirname(app)} ${basename(app)}`.env({ ...process.env, COPYFILE_DISABLE: "1" });
+  const password = process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "";
+  await $`bun run tauri signer sign --app-version ${version} --password ${password} ${updateArchive}`.cwd(root).quiet();
+  console.log(`update archive: ${updateArchive}`);
+}
+
 if (!existsSync(app)) throw new Error(`${app} not found; run \`bun run tauri build --bundles app\` first`);
 await bundleLibraries();
 await checkNoExternalLibraries();
@@ -205,3 +215,5 @@ await setMinimumSystemVersion();
 await signApp();
 await makeDmg();
 if (notarize) await notarizeDmg();
+if (canSignUpdates) await makeUpdateArchive();
+else console.log("no update signing key, so no update archive was made");

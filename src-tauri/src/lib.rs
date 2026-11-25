@@ -7,6 +7,7 @@ mod screensaver;
 mod server;
 mod transport;
 mod tray;
+mod updater;
 mod web_ui;
 mod window;
 
@@ -27,6 +28,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(transport::Transport::new())
         .manage(lifecycle::Lifecycle::default())
         .manage(screensaver::Screensaver::default())
@@ -55,6 +57,7 @@ pub fn run() {
             if let Some(target) = media_to_open {
                 window::open_media(app.handle(), &target);
             }
+            updater::check_on_launch(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())

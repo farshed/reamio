@@ -22,6 +22,14 @@ jobs:
             echo "Tag ${GITHUB_REF_NAME}, tauri.conf.json ${app_version} and Cargo.toml ${crate_version} must match"
             exit 1
           fi
+      - name: Check that the update signing key is set
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "Add the TAURI_SIGNING_PRIVATE_KEY secret so updates can be signed"
+            exit 1
+          fi
 
   bundle_mac:
     needs: check_version
@@ -73,6 +81,8 @@ jobs:
           APPLE_NOTARIZATION_KEY: ${{ secrets.APPLE_NOTARIZATION_KEY }}
           APPLE_NOTARIZATION_KEY_ID: ${{ secrets.APPLE_NOTARIZATION_KEY_ID }}
           APPLE_NOTARIZATION_ISSUER_ID: ${{ secrets.APPLE_NOTARIZATION_ISSUER_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           rm -rf src-tauri/target/release/bundle
           bun run bundle:mac
@@ -80,6 +90,8 @@ jobs:
         run: |
           mkdir dist
           cp src-tauri/target/release/bundle/dmg/*.dmg "dist/${ASSET_PREFIX}-macos-${{ matrix.arch }}.dmg"
+          cp src-tauri/target/release/bundle/macos/*.app.tar.gz "dist/${ASSET_PREFIX}-macos-${{ matrix.arch }}.app.tar.gz"
+          cp src-tauri/target/release/bundle/macos/*.app.tar.gz.sig "dist/${ASSET_PREFIX}-macos-${{ matrix.arch }}.app.tar.gz.sig"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-${{ matrix.arch }}
@@ -118,10 +130,16 @@ jobs:
           rm -rf src-tauri/target/release/bundle
           bun run tauri build --bundles deb,appimage
       - name: Collect
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           mkdir dist
           cp src-tauri/target/release/bundle/deb/*.deb "dist/${ASSET_PREFIX}-linux-${{ matrix.arch }}.deb"
           cp src-tauri/target/release/bundle/appimage/*.AppImage "dist/${ASSET_PREFIX}-linux-${{ matrix.arch }}.AppImage"
+          for file in dist/*; do
+            bun run tauri signer sign --app-version "${GITHUB_REF_NAME#v}" --password "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" "$file"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.arch }}
@@ -136,6 +154,23 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      - name: Write the update list
+        run: |
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          platforms='{}'
+          add() {
+            platforms=$(jq --arg key "$1" --arg url "$base/$2" --rawfile signature "artifacts/$2.sig" \
+              '. + {($key): {signature: ($signature | rtrimstr("\n")), url: $url}}' <<<"$platforms")
+          }
+          for arch in aarch64 x86_64; do
+            add "darwin-$arch" "${ASSET_PREFIX}-macos-$arch.app.tar.gz"
+            add "linux-$arch-appimage" "${ASSET_PREFIX}-linux-$arch.AppImage"
+            add "linux-$arch-deb" "${ASSET_PREFIX}-linux-$arch.deb"
+          done
+          jq -n --arg version "${GITHUB_REF_NAME#v}" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson platforms "$platforms" \
+            '{version: $version, pub_date: $date, platforms: $platforms}' > artifacts/latest.json
+          rm artifacts/*.sig
+          cat artifacts/latest.json
       - name: Create the GitHub release
         uses: softprops/action-gh-release@v2
         with:
