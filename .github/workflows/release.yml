@@ -14,7 +14,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
       - name: Check that the tag matches the app version
         run: |
           app_version=$(jq -r .version src-tauri/tauri.conf.json)
@@ -23,8 +22,6 @@ jobs:
             echo "Tag ${GITHUB_REF_NAME}, tauri.conf.json ${app_version} and Cargo.toml ${crate_version} must match"
             exit 1
           fi
-      - name: Check that the changelog has entries for this version
-        run: bun scripts/changelog-section.ts "${GITHUB_REF_NAME#v}" >/dev/null
 
   bundle_mac:
     needs: check_version
@@ -135,30 +132,11 @@ jobs:
     needs: [bundle_mac, bundle_linux]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - name: Fetch tags for the changelog link
-        run: git fetch --quiet --tags --force --depth=1 origin
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
-      - name: Write the release body
-        run: |
-          {
-            cat .github/release/body.md
-            echo
-            echo "## What's new"
-            echo
-            bun scripts/changelog-section.ts "${GITHUB_REF_NAME#v}"
-            previous=$(git tag --sort=-v:refname | grep -A1 -x "${GITHUB_REF_NAME}" | tail -n +2)
-            if [ -n "$previous" ]; then
-              echo
-              echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${previous}...${GITHUB_REF_NAME}"
-            fi
-          } > release-body.md
       - name: Create the GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          body_path: release-body.md
           files: artifacts/**
