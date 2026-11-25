@@ -1,6 +1,7 @@
 use url::Url;
 
 const LOGIN_FLOW: &str = "#?loginFlow=desktop";
+const STREMIO_WEB_UI: &str = "https://app.strem.io/shell-v4.4/";
 const WEBUI_ARG: &str = "--webui-url=";
 
 pub struct Options {
@@ -26,7 +27,7 @@ impl Options {
             } else if has("--staging") {
                 format!("https://staging.strem.io/{LOGIN_FLOW}")
             } else {
-                format!("https://app.strem.io/shell-v{}/{LOGIN_FLOW}", short_version())
+                format!("{STREMIO_WEB_UI}{LOGIN_FLOW}")
             };
             Url::parse(&url).expect("built-in web UI URL is valid")
         });
@@ -39,10 +40,6 @@ impl Options {
             media_to_open: rest.first().filter(|a| !a.starts_with('-')).cloned(),
         }
     }
-}
-
-fn short_version() -> String {
-    env!("CARGO_PKG_VERSION").split('.').take(2).collect::<Vec<_>>().join(".")
 }
 
 pub fn media_url(target: &str) -> String {

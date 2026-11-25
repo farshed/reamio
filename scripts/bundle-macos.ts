@@ -63,6 +63,41 @@ async function resolveReference(reference: string, from: string, fromOriginal: s
   return null;
 }
 
+const LC_LOAD_DYLIB = 0xc;
+const LC_LOAD_WEAK_DYLIB = 0x80000018;
+const dylibCommands = new Set([LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, 0x8000001f, 0x80000023]);
+
+async function weakenUnusedSystemLinks(binary: string) {
+  const usedOrdinals = new Set(
+    (await $`dyld_info -imports ${binary}`.text())
+      .split("\n")
+      .map((line) => line.trim().split(/\s+/)[1])
+      .filter((ordinal) => ordinal?.startsWith("0x"))
+      .map((ordinal) => parseInt(ordinal, 16)),
+  );
+  const data = Buffer.from(await Bun.file(binary).arrayBuffer());
+  if (data.readUInt32LE(0) !== 0xfeedfacf) return;
+  const weakened: string[] = [];
+  let offset = 32;
+  let ordinal = 0;
+  for (let i = 0; i < data.readUInt32LE(16); i++) {
+    const cmd = data.readUInt32LE(offset);
+    if (dylibCommands.has(cmd)) {
+      ordinal++;
+      const nameStart = offset + data.readUInt32LE(offset + 8);
+      const name = data.toString("utf8", nameStart, data.indexOf(0, nameStart));
+      if (cmd === LC_LOAD_DYLIB && isSystemLibrary(name) && !usedOrdinals.has(ordinal)) {
+        data.writeUInt32LE(LC_LOAD_WEAK_DYLIB, offset);
+        weakened.push(basename(name));
+      }
+    }
+    offset += data.readUInt32LE(offset + 4);
+  }
+  if (!weakened.length) return;
+  await Bun.write(binary, data);
+  console.log(`${basename(binary)}: made unused ${weakened.join(", ")} optional`);
+}
+
 async function isMachO(path: string): Promise<boolean> {
   return (await $`file -b ${path}`.text()).includes("Mach-O");
 }
@@ -100,6 +135,7 @@ async function bundleLibraries() {
         const bundled = join(frameworksDir, name);
         await copyFile(source, bundled);
         await chmod(bundled, 0o755);
+        await weakenUnusedSystemLinks(bundled);
         await $`install_name_tool -id ${`@rpath/${name}`} ${bundled}`.quiet();
         originalByBundled.set(bundled, source);
         queue.push(bundled);
