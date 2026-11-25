@@ -1,5 +1,5 @@
 import { $ } from "bun";
-import { chmod, copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -7,15 +7,19 @@ import { join, resolve } from "node:path";
 const NODE_VERSION = "v24.22.2";
 const FFMPEG_BRANCH = "8.1";
 const FFMPEG_RELEASES = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest";
+const MAC_FFMPEG_RELEASES = "https://ffmpeg.martin-riedl.de/redirect/latest/macos";
+const IINA_DYLIBS = "https://iina.io/dylibs";
 
 const root = resolve(import.meta.dir, "..");
 const binDir = join(root, "src-tauri", "binaries");
 const resDir = join(root, "src-tauri", "resources");
+const mpvDir = join(root, "src-tauri", "libmpv");
 const serverUrlFile = resolve(root, "server-url.txt");
 const force = process.argv.includes("--force");
 // GNU tar from Git can shadow the Windows one, and it cannot read zip files.
 const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
 const downloadFfmpeg = process.argv.includes("--download-ffmpeg");
+const downloadMpv = process.argv.includes("--download-mpv");
 
 const nodePlatforms: Record<string, { dist: string; ext: "tar.gz" | "tar.xz" | "zip" }> = {
   "aarch64-apple-darwin": { dist: "darwin-arm64", ext: "tar.gz" },
@@ -33,6 +37,11 @@ const ffmpegPlatforms: Record<string, { dist: string; ext: "tar.xz" | "zip" }> =
   "aarch64-unknown-linux-gnu": { dist: "linuxarm64", ext: "tar.xz" },
 };
 
+const macPlatforms: Record<string, { iina: string; ffmpeg: string }> = {
+  "aarch64-apple-darwin": { iina: "arm64", ffmpeg: "arm64" },
+  "x86_64-apple-darwin": { iina: "x86_64", ffmpeg: "amd64" },
+};
+
 async function hostTriple(): Promise<string> {
   const fromArg = process.argv.find((a) => a.startsWith("--target="));
   if (fromArg) return fromArg.slice("--target=".length);
@@ -42,10 +51,18 @@ async function hostTriple(): Promise<string> {
   return host.slice("host: ".length).trim();
 }
 
-async function download(url: string): Promise<ArrayBuffer> {
+async function get(url: string): Promise<Response> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`GET ${url} failed: ${res.status}`);
-  return res.arrayBuffer();
+  return res;
+}
+
+async function download(url: string): Promise<ArrayBuffer> {
+  return (await get(url)).arrayBuffer();
+}
+
+async function downloadText(url: string): Promise<string> {
+  return (await get(url)).text();
 }
 
 function sha256(data: ArrayBuffer): string {
@@ -53,8 +70,7 @@ function sha256(data: ArrayBuffer): string {
 }
 
 async function checksumFrom(sumsUrl: string, file: string): Promise<string | undefined> {
-  return new TextDecoder()
-    .decode(await download(sumsUrl))
+  return (await downloadText(sumsUrl))
     .split("\n")
     .find((l) => l.trim().endsWith(` ${file}`) || l.trim().endsWith(`*${file}`))
     ?.split(/\s+/)[0];
@@ -101,6 +117,7 @@ async function fetchServer() {
 }
 
 async function fetchFfmpegTools(triple: string, exe: string) {
+  if (macPlatforms[triple]) return fetchMacFfmpegTools(triple);
   const outputs = ["ffmpeg", "ffprobe"].map((tool) => join(binDir, `${tool}-${triple}${exe}`));
   if (outputs.every((out) => existsSync(out)) && !force) return console.log("ffmpeg: already present");
 
@@ -117,6 +134,42 @@ async function fetchFfmpegTools(triple: string, exe: string) {
   if (!expected || expected !== sha256(data)) throw new Error(`Checksum mismatch for ${archive}`);
   await extract(data, archive, ["ffmpeg", "ffprobe"].map((tool) => `${name}/bin/${tool}${exe}`), outputs);
   console.log(`ffmpeg: ${archive} -> ${binDir}`);
+}
+
+async function fetchMacFfmpegTools(triple: string) {
+  for (const tool of ["ffmpeg", "ffprobe"]) {
+    const out = join(binDir, `${tool}-${triple}`);
+    if (existsSync(out) && !force) {
+      console.log(`${tool}: already present (${out})`);
+      continue;
+    }
+    const res = await get(`${MAC_FFMPEG_RELEASES}/${macPlatforms[triple].ffmpeg}/release/${tool}.zip`);
+    console.log(`${tool}: downloading ${res.url}`);
+    const [data, expected] = await Promise.all([res.arrayBuffer(), downloadText(`${res.url}.sha256`)]);
+    if (expected.split(/\s+/)[0] !== sha256(data)) throw new Error(`Checksum mismatch for ${res.url}`);
+    await extract(data, `${tool}.zip`, [tool], [out]);
+    console.log(`${tool}: -> ${out}`);
+  }
+}
+
+async function fetchMpv(triple: string) {
+  const platform = macPlatforms[triple];
+  if (!platform) throw new Error(`--download-mpv only works for macOS targets, not ${triple}`);
+  const dir = join(mpvDir, triple);
+  const link = join(dir, "libmpv.dylib");
+  if (existsSync(link) && !force) return console.log(`libmpv: already present (${dir})`);
+
+  const base = `${IINA_DYLIBS}/${platform.iina}`;
+  const files = (await downloadText(`${base}/filelist.txt`)).split("\n").map((l) => l.trim()).filter(Boolean);
+  const unexpected = files.find((file) => !/^[\w.+-]+\.dylib$/.test(file));
+  if (unexpected || !files.includes("libmpv.2.dylib")) throw new Error(`Unexpected IINA file list from ${base}`);
+
+  console.log(`libmpv: downloading ${files.length} libraries from ${base}`);
+  await rm(dir, { recursive: true, force: true });
+  await mkdir(dir, { recursive: true });
+  await Promise.all(files.map(async (file) => Bun.write(join(dir, file), await download(`${base}/${file}`))));
+  await symlink("libmpv.2.dylib", link);
+  console.log(`libmpv: -> ${dir}`);
 }
 
 async function copyFfmpegTools(triple: string, exe: string) {
@@ -145,3 +198,4 @@ await mkdir(resDir, { recursive: true });
 await fetchNode(triple, exe);
 await fetchServer();
 await (downloadFfmpeg ? fetchFfmpegTools(triple, exe) : copyFfmpegTools(triple, exe));
+if (downloadMpv) await fetchMpv(triple);

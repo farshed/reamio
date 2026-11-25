@@ -7,7 +7,7 @@ Compared to the official shell, it has quicker startup, faster navigation, and l
 ## Requirements
 
 - Rust and Bun
-- libmpv (macOS: `brew install mpv`). Set `MPV_LIB_DIR` if it is not found through `pkg-config`.
+- libmpv (macOS: `brew install mpv`, or `bun run sidecars --download-mpv`). Set `MPV_LIB_DIR` if it is not found through `pkg-config`.
 - ffmpeg and ffprobe on your `PATH` for development, or `FFMPEG_DIR` pointing to static builds.
 
 ## Setup
@@ -16,6 +16,8 @@ Compared to the official shell, it has quicker startup, faster navigation, and l
 bun install
 bun run sidecars   # downloads Node and server.js, copies ffmpeg/ffprobe
 ```
+
+Release builds use `bun run sidecars --download-ffmpeg --download-mpv`, which downloads static ffmpeg/ffprobe and, on macOS, IINA's libmpv build. These run on older macOS than Homebrew's.
 
 ## Run and build
 
