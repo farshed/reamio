@@ -1,4 +1,4 @@
-# Remio
+# Reamio
 
 Debloated Stremio desktop shell built with Tauri.
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Remio",
+  "productName": "Reamio",
   "version": "1.0.0",
-  "identifier": "me.farshed.remio",
+  "identifier": "me.farshed.reamio",
   "build": {
     "frontendDist": "https://app.strem.io/shell-v4.4/"
   },
@@ -30,7 +30,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZFNzU2N0IzQzc1QkM3REIKUldUYngxdkhzMmQxYm4vOGs1WUFITTdFWnZJVGtqL1JUWVp6T2ZaU2RlSjZrTm1OUXhVM2ZtUHMK",
-      "endpoints": ["https://github.com/farshed/remio/releases/latest/download/latest.json"],
+      "endpoints": ["https://github.com/farshed/reamio/releases/latest/download/latest.json"],
       "requireSignedVersion": true
     }
   }

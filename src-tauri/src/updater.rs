@@ -31,7 +31,7 @@ fn spawn_check<R: Runtime>(app: &AppHandle<R>, asked: bool) {
                 Ok(Some(update)) => return offer(&app, update),
                 Ok(None) if asked => {
                     let version = &app.package_info().version;
-                    message(&app, "No updates", &format!("Remio {version} is the latest version.")).show(|_| {});
+                    message(&app, "No updates", &format!("Reamio {version} is the latest version.")).show(|_| {});
                 }
                 Ok(None) => {}
                 Err(err) => report_check_error(&app, asked, &err),
@@ -53,7 +53,7 @@ fn report_check_error<R: Runtime>(app: &AppHandle<R>, asked: bool, err: &tauri_p
 
 fn offer<R: Runtime>(app: &AppHandle<R>, update: Update) {
     let text = format!(
-        "Remio {} is available. You have {}.\n\nThe update downloads in the background and Remio restarts when it is ready.",
+        "Reamio {} is available. You have {}.\n\nThe update downloads in the background and Reamio restarts when it is ready.",
         update.version, update.current_version
     );
     let app = app.clone();
@@ -69,7 +69,7 @@ fn offer<R: Runtime>(app: &AppHandle<R>, update: Update) {
 }
 
 async fn install<R: Runtime>(app: AppHandle<R>, update: Update) {
-    log::info!("downloading Remio {}", update.version);
+    log::info!("downloading Reamio {}", update.version);
     tray::set_update_status(&app, Some("Downloading update…"));
     let mut downloaded = 0u64;
     let mut shown_percent = None;
@@ -90,7 +90,7 @@ async fn install<R: Runtime>(app: AppHandle<R>, update: Update) {
         .await;
     match result {
         Ok(()) => {
-            log::info!("installed Remio {}, restarting", update.version);
+            log::info!("installed Reamio {}, restarting", update.version);
             app.request_restart();
         }
         Err(err) => {

@@ -31,7 +31,7 @@ impl Screensaver {
                 .idle(true)
                 .reason("Playing video")
                 .app_name("Stremio")
-                .app_reverse_domain("me.farshed.remio")
+                .app_reverse_domain("me.farshed.reamio")
                 .create()
                 .map_err(|err| log::warn!("could not block the screensaver: {err}"))
                 .ok()
