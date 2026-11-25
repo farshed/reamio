@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+  <title id="title">Cinema ticket with a play symbol</title>
+  <rect x="51" y="51" width="922" height="922" rx="207" fill="#101015"/>
+  <g transform="matrix(0.9004 0 0 0.9004 51 51)">
+  <path fill="#ff6500" fill-rule="evenodd" transform="rotate(-10 512 512)" d="
+    M 228 302
+    H 796
+    Q 850 302 850 356
+    V 434
+    A 74 74 0 0 0 850 582
+    V 660
+    Q 850 714 796 714
+    H 228
+    Q 174 714 174 660
+    V 582
+    A 74 74 0 0 0 174 434
+    V 356
+    Q 174 302 228 302
+    Z
+    M 446 382
+    L 648 499
+    Q 672 513 648 527
+    L 446 644
+    Q 422 658 422 630
+    V 396
+    Q 422 368 446 382
+    Z
+  "/>
+  </g>
+</svg>

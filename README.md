@@ -1,4 +1,4 @@
-# Stremio Reloaded
+# Remio
 
 Debloated Stremio desktop shell built with Tauri. Quicker startup and less jank. macOS and Linux only atm.
 
