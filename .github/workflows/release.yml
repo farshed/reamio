@@ -50,9 +50,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      - name: Install libmpv and ffmpeg
+        run: |
+          brew install mpv ffmpeg pkgconf
+          echo "MPV_LIB_DIR=$(brew --prefix mpv)/lib" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile
-      - name: Fetch sidecars and libmpv
-        run: bun run sidecars --download-ffmpeg --download-mpv
+      - name: Fetch sidecars
+        run: bun run sidecars
       - name: Import signing certificate
         env:
           MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}

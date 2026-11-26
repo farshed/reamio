@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::process::Command;
 
 fn main() {
@@ -20,11 +19,6 @@ fn link_libmpv() {
         println!("cargo:rustc-link-search=native={dir}");
         return;
     }
-    if let Some(dir) = downloaded_libmpv() {
-        println!("cargo:rustc-link-search=native={dir}");
-        println!("cargo:rustc-link-arg=-Wl,-rpath,{dir}");
-        return;
-    }
     let output = match Command::new("pkg-config").args(["--libs-only-L", "mpv"]).output() {
         Ok(output) if output.status.success() => output,
         Ok(output) => return warn_mpv_not_found(String::from_utf8_lossy(&output.stderr).trim()),
@@ -35,13 +29,6 @@ fn link_libmpv() {
             println!("cargo:rustc-link-search=native={dir}");
         }
     }
-}
-
-fn downloaded_libmpv() -> Option<String> {
-    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").ok()?;
-    let target = std::env::var("TARGET").ok()?;
-    let dir = PathBuf::from(manifest_dir).join("libmpv").join(target);
-    dir.join("libmpv.dylib").exists().then(|| dir.display().to_string())
 }
 
 fn warn_mpv_not_found(reason: &str) {
