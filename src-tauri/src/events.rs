@@ -2,7 +2,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::{dialogs, lifecycle, player, screensaver::Screensaver, transport, window};
+use crate::{dialogs, lifecycle, player, screensaver::Screensaver, transport, web_ui, window};
 
 pub fn handle<R: Runtime>(app: &AppHandle<R>, ev: &str, args: Value) {
     let screensaver = app.state::<Screensaver>();
@@ -35,6 +35,7 @@ pub fn handle<R: Runtime>(app: &AppHandle<R>, ev: &str, args: Value) {
             }
         }
         "file-open" => dialogs::open(app, args),
+        "shell-web-ui-version" => web_ui::on_new_version(app, &args),
         "file-close" | "autoupdater-notif-clicked" | "balloon-show" => {}
         _ => log::debug!("unhandled web UI event: {ev}"),
     }

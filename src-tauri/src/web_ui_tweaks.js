@@ -17,6 +17,13 @@
   var LOGO_STYLES =
     '#intro .pres img.logo,#topbar .logo img{content:url("' + LOGO + '")}' +
     '#addonsCatalog .content #top-bar .title{background-image:url("' + LOGO + '");background-size:36px;background-position:0 0}';
+  var SLIDER = "#cc5100";
+  var SLIDER_STYLES =
+    "[type='range']::-webkit-slider-runnable-track,[type='range']:focus::-webkit-slider-runnable-track," +
+    "[type='range']::-webkit-slider-thumb,#volumeControl #volumeSlider .scale-visual{background:" + SLIDER + "}" +
+    "#volumeControl #volumeSlider .scale-visual.boosted{background-image:linear-gradient(0deg," + SLIDER + " 45%,#fffa00 55%,#f00 100%)}";
+
+  var WEB_UI_CHECK_DELAY = 10000;
 
   function getInjector() {
     var ng = window.angular;
@@ -191,18 +198,72 @@
     });
   }
 
-  function useOwnLogo() {
+  function useOwnStyles() {
     var style = document.createElement("style");
-    style.textContent = LOGO_STYLES;
+    style.textContent = LOGO_STYLES + SLIDER_STYLES;
     document.head.appendChild(style);
+  }
+
+  function shortHash(text) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (hash) {
+      return Array.prototype.map
+        .call(new Uint8Array(hash).slice(0, 8), function (byte) {
+          return byte.toString(16).padStart(2, "0");
+        })
+        .join("");
+    });
+  }
+
+  function prefetch(base, html) {
+    var assets = (html.match(/(?:src|href)="[^"]+\.(?:js|css)(?:\?[^"]*)?"/g) || []).map(function (attr) {
+      return new URL(attr.slice(attr.indexOf('"') + 1, -1), location.origin + base).href;
+    });
+    return Promise.all(
+      [base].concat(assets).map(function (url) {
+        return fetch(url).then(function (res) {
+          if (!res.ok) throw new Error(url + " returned " + res.status);
+        });
+      })
+    );
+  }
+
+  function checkForNewWebUi() {
+    var match = location.pathname.match(/^\/proxy\/([^/]+)(\/.*)$/);
+    if (!match) return;
+    var opts = new URLSearchParams(decodeURIComponent(match[1]));
+    var current = opts.get("v");
+    if (!current || !opts.get("d")) return;
+    fetch("/proxy/d=" + encodeURIComponent(opts.get("d")) + match[2], { cache: "no-store" })
+      .then(function (res) {
+        if (!res.ok) throw new Error("the web UI returned " + res.status);
+        return res.text();
+      })
+      .then(function (html) {
+        return shortHash(html).then(function (version) {
+          var broken = !getInjector();
+          if (version === current && !broken) return;
+          if (version === current) version += "." + Date.now().toString(36);
+          var base = "/proxy/" + match[1].replace(/(^|&)v=[^&]*/, "$1v=" + version) + match[2];
+          return prefetch(base, html).then(function () {
+            return window.__TAURI_INTERNALS__.invoke("shell_event", {
+              ev: "shell-web-ui-version",
+              args: { version: version, reload: broken },
+            });
+          });
+        });
+      })
+      .catch(function (err) {
+        console.warn("[shell] could not check for a new web UI", err);
+      });
   }
 
   document.addEventListener("DOMContentLoaded", function () {
     useOrangeTheme();
-    useOwnLogo();
+    useOwnStyles();
   });
 
   window.addEventListener("load", function () {
+    setTimeout(checkForNewWebUi, WEB_UI_CHECK_DELAY);
     var attempts = 0;
     (function attempt() {
       var injector = getInjector();

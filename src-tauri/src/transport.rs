@@ -7,6 +7,8 @@ use tauri::{AppHandle, Manager, Runtime};
 use crate::window::{self, MAIN_WINDOW};
 
 pub const DEFAULT_SERVER_ADDRESS: &str = "http://127.0.0.1:11470";
+// The web UI nags about updates when the shell reports a version below Stremio's 4.4.142.
+const STREMIO_SHELL_VERSION: &str = "4.4.183";
 
 pub struct Transport {
     inner: Mutex<Inner>,
@@ -81,7 +83,7 @@ pub struct ShellProps {
 #[tauri::command]
 pub fn shell_props<R: Runtime>(app: AppHandle<R>, transport: tauri::State<'_, Transport>) -> ShellProps {
     ShellProps {
-        shell_version: app.package_info().version.to_string(),
+        shell_version: STREMIO_SHELL_VERSION.to_string(),
         server_address: transport.inner.lock().unwrap().server_address.clone(),
         is_fullscreen: window::is_fullscreen(&app),
     }
