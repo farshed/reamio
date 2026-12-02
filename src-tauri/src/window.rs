@@ -21,6 +21,7 @@ pub const MAIN_WINDOW: &str = "main";
 const APP_TITLE: &str = "Reamio";
 const BRIDGE_SCRIPT: &str = include_str!("bridge.js");
 const WEB_UI_TWEAKS_SCRIPT: &str = include_str!("web_ui_tweaks.js");
+const NO_CONTEXT_MENU_SCRIPT: &str = include_str!("no_context_menu.js");
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 const WEBVIEW_BACKGROUND: Color = Color(0, 0, 0, 0);
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
@@ -90,6 +91,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>>
         .transparent(cfg!(target_os = "linux"))
         .initialization_script(BRIDGE_SCRIPT)
         .initialization_script(WEB_UI_TWEAKS_SCRIPT)
+        .initialization_script(if cfg!(debug_assertions) { "" } else { NO_CONTEXT_MENU_SCRIPT })
         .on_navigation(move |url| is_navigation_allowed(&rules, url))
         .on_new_window({
             let app = app.clone();
