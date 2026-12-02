@@ -22,10 +22,11 @@ const APP_TITLE: &str = "Reamio";
 const BRIDGE_SCRIPT: &str = include_str!("bridge.js");
 const WEB_UI_TWEAKS_SCRIPT: &str = include_str!("web_ui_tweaks.js");
 const NO_CONTEXT_MENU_SCRIPT: &str = include_str!("no_context_menu.js");
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(not(windows))]
 const WEBVIEW_BACKGROUND: Color = Color(0, 0, 0, 0);
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-const WEBVIEW_BACKGROUND: Color = Color(0x0c, 0x0b, 0x11, 0xff);
+// WebView2 turns see-through at alpha 0, while the window behind it still paints the color.
+#[cfg(windows)]
+const WEBVIEW_BACKGROUND: Color = Color(0x0c, 0x0b, 0x11, 0);
 const MIN_SIZE: (f64, f64) = (1000.0, 650.0);
 const MAX_INITIAL_SIZE: (f64, f64) = (1600.0, 1000.0);
 const EMBEDDABLE_HOSTS: &[&str] = &["www.youtube.com"];

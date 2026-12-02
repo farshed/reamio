@@ -7,10 +7,12 @@ import { join, resolve } from "node:path";
 const NODE_VERSION = "v24.22.2";
 const FFMPEG_BRANCH = "8.1";
 const FFMPEG_RELEASES = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest";
+const LIBMPV_RELEASE = "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest";
 
 const root = resolve(import.meta.dir, "..");
 const binDir = join(root, "src-tauri", "binaries");
 const resDir = join(root, "src-tauri", "resources");
+const libmpvDir = join(root, "src-tauri", "libmpv");
 const serverUrlFile = resolve(root, "server-url.txt");
 const force = process.argv.includes("--force");
 // GNU tar from Git can shadow the Windows one, and it cannot read zip files.
@@ -24,6 +26,11 @@ const nodePlatforms: Record<string, { dist: string; ext: "tar.gz" | "tar.xz" | "
   "aarch64-pc-windows-msvc": { dist: "win-arm64", ext: "zip" },
   "x86_64-unknown-linux-gnu": { dist: "linux-x64", ext: "tar.xz" },
   "aarch64-unknown-linux-gnu": { dist: "linux-arm64", ext: "tar.xz" },
+};
+
+const libmpvPlatforms: Record<string, string> = {
+  "x86_64-pc-windows-msvc": "x86_64",
+  "aarch64-pc-windows-msvc": "aarch64",
 };
 
 const ffmpegPlatforms: Record<string, { dist: string; ext: "tar.xz" | "zip" }> = {
@@ -42,8 +49,8 @@ async function hostTriple(): Promise<string> {
   return host.slice("host: ".length).trim();
 }
 
-async function download(url: string): Promise<ArrayBuffer> {
-  const res = await fetch(url);
+async function download(url: string, headers: Record<string, string> = {}): Promise<ArrayBuffer> {
+  const res = await fetch(url, { headers });
   if (!res.ok) throw new Error(`GET ${url} failed: ${res.status}`);
   return res.arrayBuffer();
 }
@@ -138,6 +145,40 @@ async function copyFfmpegTools(triple: string, exe: string) {
   }
 }
 
+async function fetchLibmpv(triple: string) {
+  const dll = join(libmpvDir, "libmpv-2.dll");
+  const lib = join(libmpvDir, "mpv.lib");
+  if (existsSync(dll) && existsSync(lib) && !force) return console.log(`libmpv: already present (${libmpvDir})`);
+
+  const arch = libmpvPlatforms[triple];
+  if (!arch) throw new Error(`No libmpv build for target ${triple}; set MPV_LIB_DIR instead`);
+  const headers: Record<string, string> = process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {};
+  const release = JSON.parse(new TextDecoder().decode(await download(LIBMPV_RELEASE, headers)));
+  const pattern = new RegExp(`^mpv-dev-${arch}-\\d+-git-[0-9a-f]+\\.7z$`);
+  const asset = release.assets.find((a: { name: string }) => pattern.test(a.name));
+  if (!asset) throw new Error(`No mpv-dev-${arch} archive in libmpv release ${release.tag_name}`);
+
+  console.log(`libmpv: downloading ${asset.name}`);
+  const data = await download(asset.browser_download_url);
+  if (asset.digest !== `sha256:${sha256(data)}`) throw new Error(`Checksum mismatch for ${asset.name}`);
+
+  await mkdir(libmpvDir, { recursive: true });
+  const work = await mkdtemp(join(tmpdir(), "stremio-libmpv-"));
+  try {
+    const archivePath = join(work, asset.name);
+    await Bun.write(archivePath, data);
+    const sevenZip = Bun.which("7z");
+    if (sevenZip) await $`${sevenZip} e ${archivePath} -o${work} libmpv-2.dll libmpv.dll.a -y`.quiet();
+    else await $`${tar} -xf ${archivePath} -C ${work} libmpv-2.dll libmpv.dll.a`;
+    await copyFile(join(work, "libmpv-2.dll"), dll);
+    // The archive's import library is in the MSVC short-import format, so it works as mpv.lib.
+    await copyFile(join(work, "libmpv.dll.a"), lib);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+  console.log(`libmpv: ${asset.name} -> ${libmpvDir}`);
+}
+
 const triple = await hostTriple();
 const exe = triple.includes("windows") ? ".exe" : "";
 await mkdir(binDir, { recursive: true });
@@ -145,3 +186,4 @@ await mkdir(resDir, { recursive: true });
 await fetchNode(triple, exe);
 await fetchServer();
 await (downloadFfmpeg ? fetchFfmpegTools(triple, exe) : copyFfmpegTools(triple, exe));
+if (triple.includes("windows") && !process.env.MPV_LIB_DIR) await fetchLibmpv(triple);

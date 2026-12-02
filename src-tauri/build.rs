@@ -1,4 +1,7 @@
+use std::path::{Path, PathBuf};
 use std::process::Command;
+
+const WINDOWS_LIBMPV_DLL: &str = "libmpv-2.dll";
 
 fn main() {
     link_libmpv();
@@ -19,6 +22,9 @@ fn link_libmpv() {
         println!("cargo:rustc-link-search=native={dir}");
         return;
     }
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        return link_downloaded_libmpv();
+    }
     let output = match Command::new("pkg-config").args(["--libs-only-L", "mpv"]).output() {
         Ok(output) if output.status.success() => output,
         Ok(output) => return warn_mpv_not_found(String::from_utf8_lossy(&output.stderr).trim()),
@@ -27,6 +33,31 @@ fn link_libmpv() {
     for dir in String::from_utf8_lossy(&output.stdout).split_whitespace() {
         if let Some(dir) = dir.strip_prefix("-L") {
             println!("cargo:rustc-link-search=native={dir}");
+        }
+    }
+}
+
+fn link_downloaded_libmpv() {
+    let dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("libmpv");
+    println!("cargo:rerun-if-changed={}", dir.display());
+    if !dir.join("mpv.lib").exists() {
+        println!("cargo:warning=libmpv is missing from {}, so run `bun run sidecars`", dir.display());
+        return;
+    }
+    println!("cargo:rustc-link-search=native={}", dir.display());
+    copy_dll_next_to_exe(&dir.join(WINDOWS_LIBMPV_DLL));
+}
+
+fn copy_dll_next_to_exe(dll: &Path) {
+    let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    let Some(profile_dir) = out_dir.ancestors().nth(3) else {
+        return;
+    };
+    let target = profile_dir.join(WINDOWS_LIBMPV_DLL);
+    let size = |path: &Path| std::fs::metadata(path).map(|m| m.len()).ok();
+    if size(&target) != size(dll) {
+        if let Err(err) = std::fs::copy(dll, &target) {
+            println!("cargo:warning=could not copy {} to {}: {err}", dll.display(), target.display());
         }
     }
 }

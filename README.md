@@ -7,14 +7,14 @@ Compared to the official shell, it has quicker startup, faster navigation, and l
 ## Requirements
 
 - Rust and Bun
-- libmpv (macOS: `brew install mpv`). Set `MPV_LIB_DIR` if it is not found through `pkg-config`.
+- libmpv (macOS: `brew install mpv`). Set `MPV_LIB_DIR` if it is not found through `pkg-config`. On Windows, `bun run sidecars` downloads it.
 - ffmpeg and ffprobe on your `PATH` for development, or `FFMPEG_DIR` pointing to static builds.
 
 ## Setup
 
 ```sh
 bun install
-bun run sidecars   # downloads Node and server.js, copies ffmpeg/ffprobe
+bun run sidecars   # downloads Node and server.js, copies ffmpeg/ffprobe (add --download-ffmpeg to download them)
 ```
 
 ## Run and build

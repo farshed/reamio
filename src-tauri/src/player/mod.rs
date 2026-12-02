@@ -6,7 +6,10 @@ mod video;
 #[cfg(target_os = "linux")]
 #[path = "video_linux.rs"]
 mod video;
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(windows)]
+#[path = "video_windows.rs"]
+mod video;
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 #[path = "video_unsupported.rs"]
 mod video;
 

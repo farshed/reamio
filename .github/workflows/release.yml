@@ -148,8 +148,45 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  bundle_windows:
+    needs: check_version
+    runs-on: windows-2025
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: bun install --frozen-lockfile
+      - name: Fetch sidecars
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun run sidecars --download-ffmpeg
+      - name: Bundle
+        run: |
+          rm -rf src-tauri/target/release/bundle
+          bun run tauri build --bundles nsis
+      - name: Collect
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          mkdir dist
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "dist/${ASSET_PREFIX}-windows-x86_64-setup.exe"
+          bun run tauri signer sign --app-version "${GITHUB_REF_NAME#v}" --password "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" "dist/${ASSET_PREFIX}-windows-x86_64-setup.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: dist/*
+          if-no-files-found: error
+
   release:
-    needs: [bundle_mac, bundle_linux]
+    needs: [bundle_mac, bundle_linux, bundle_windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -169,6 +206,7 @@ jobs:
             add "linux-$arch-appimage" "${ASSET_PREFIX}-linux-$arch.AppImage"
             add "linux-$arch-deb" "${ASSET_PREFIX}-linux-$arch.deb"
           done
+          add "windows-x86_64" "${ASSET_PREFIX}-windows-x86_64-setup.exe"
           jq -n --arg version "${GITHUB_REF_NAME#v}" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson platforms "$platforms" \
             '{version: $version, pub_date: $date, platforms: $platforms}' > artifacts/latest.json
           rm artifacts/*.sig
