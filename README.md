@@ -33,4 +33,4 @@ bun run build
 
 ## Status
 
-macOS and Linux work. Windows support is planned.
+macOS and Linux work. Windows support is experimental.
