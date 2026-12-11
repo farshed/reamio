@@ -22,6 +22,7 @@
     "[type='range']::-webkit-slider-runnable-track,[type='range']:focus::-webkit-slider-runnable-track," +
     "[type='range']::-webkit-slider-thumb,#volumeControl #volumeSlider .scale-visual{background:" + SLIDER + "}" +
     "#volumeControl #volumeSlider .scale-visual.boosted{background-image:linear-gradient(0deg," + SLIDER + " 45%,#fffa00 55%,#f00 100%)}";
+  var CURSOR_STYLES = "#board .board-container li .board-row.recent-board li .thumb:hover{cursor:pointer}";
 
   var WEB_UI_CHECK_DELAY = 10000;
 
@@ -200,8 +201,25 @@
 
   function useOwnStyles() {
     var style = document.createElement("style");
-    style.textContent = LOGO_STYLES + SLIDER_STYLES;
+    style.textContent = LOGO_STYLES + SLIDER_STYLES + CURSOR_STYLES;
     document.head.appendChild(style);
+  }
+
+  function resumeOnPosterClick() {
+    window.addEventListener(
+      "click",
+      function (event) {
+        var target = event.target;
+        var poster = target.closest && target.closest(".recent-board li.resume");
+        if (!poster || target.closest(".close, .play")) return;
+        var play = poster.querySelector(".play");
+        if (!play) return;
+        event.preventDefault();
+        event.stopPropagation();
+        play.click();
+      },
+      true
+    );
   }
 
   function shortHash(text) {
@@ -256,6 +274,8 @@
         console.warn("[shell] could not check for a new web UI", err);
       });
   }
+
+  resumeOnPosterClick();
 
   document.addEventListener("DOMContentLoaded", function () {
     useOrangeTheme();
