@@ -8,7 +8,7 @@ Compared to the official shell, it has quicker startup, faster navigation, and l
 
 - Rust and Bun
 - libmpv (macOS: `brew install mpv`). Set `MPV_LIB_DIR` if it is not found through `pkg-config`. On Windows, `bun run sidecars` downloads it.
-- ffmpeg and ffprobe on your `PATH` for development, or `FFMPEG_DIR` pointing to static builds.
+- ffmpeg and ffprobe on your `PATH`, or `FFMPEG_DIR` pointing to a folder with them. On Windows, `bun run sidecars` downloads them.
 
 ## Setup
 

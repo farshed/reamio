@@ -5,3 +5,4 @@ src-tauri/binaries/*
 !src-tauri/binaries/.gitkeep
 src-tauri/resources/server.js
 src-tauri/libmpv/
+src-tauri/ffmpeg/

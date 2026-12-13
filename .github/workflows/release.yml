@@ -123,14 +123,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config file patchelf libfuse2t64 \
-            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libmpv-dev
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libmpv-dev ffmpeg
       - run: bun install --frozen-lockfile
       - name: Fetch sidecars
-        run: bun run sidecars --download-ffmpeg
+        run: FFMPEG_DIR=/usr/bin bun run sidecars
       - name: Bundle
         run: |
           rm -rf src-tauri/target/release/bundle
-          bun run tauri build --bundles deb,appimage
+          bun run tauri build --bundles appimage
+          # The .deb depends on the system ffmpeg package instead of shipping its own copy.
+          bun run tauri build --bundles deb --config '{"bundle":{"externalBin":["binaries/node"]}}'
       - name: Collect
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -166,7 +168,7 @@ jobs:
       - name: Fetch sidecars
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: bun run sidecars --download-ffmpeg
+        run: bun run sidecars
       - name: Bundle
         run: |
           rm -rf src-tauri/target/release/bundle

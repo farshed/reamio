@@ -205,23 +205,6 @@
     document.head.appendChild(style);
   }
 
-  function resumeOnPosterClick() {
-    window.addEventListener(
-      "click",
-      function (event) {
-        var target = event.target;
-        var poster = target.closest && target.closest(".recent-board li.resume");
-        if (!poster || target.closest(".close, .play")) return;
-        var play = poster.querySelector(".play");
-        if (!play) return;
-        event.preventDefault();
-        event.stopPropagation();
-        play.click();
-      },
-      true
-    );
-  }
-
   function shortHash(text) {
     return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (hash) {
       return Array.prototype.map
@@ -274,8 +257,6 @@
         console.warn("[shell] could not check for a new web UI", err);
       });
   }
-
-  resumeOnPosterClick();
 
   document.addEventListener("DOMContentLoaded", function () {
     useOrangeTheme();

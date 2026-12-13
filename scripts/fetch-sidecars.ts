@@ -13,11 +13,11 @@ const root = resolve(import.meta.dir, "..");
 const binDir = join(root, "src-tauri", "binaries");
 const resDir = join(root, "src-tauri", "resources");
 const libmpvDir = join(root, "src-tauri", "libmpv");
+const ffmpegLibDir = join(root, "src-tauri", "ffmpeg");
 const serverUrlFile = resolve(root, "server-url.txt");
 const force = process.argv.includes("--force");
 // GNU tar from Git can shadow the Windows one, and it cannot read zip files.
 const tar = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
-const downloadFfmpeg = process.argv.includes("--download-ffmpeg");
 
 const nodePlatforms: Record<string, { dist: string; ext: "tar.gz" | "tar.xz" | "zip" }> = {
   "aarch64-apple-darwin": { dist: "darwin-arm64", ext: "tar.gz" },
@@ -33,9 +33,19 @@ const libmpvPlatforms: Record<string, string> = {
   "aarch64-pc-windows-msvc": "aarch64",
 };
 
-const ffmpegPlatforms: Record<string, { dist: string; ext: "tar.xz" | "zip" }> = {
-  "x86_64-pc-windows-msvc": { dist: "win64", ext: "zip" },
-  "aarch64-pc-windows-msvc": { dist: "winarm64", ext: "zip" },
+const FFMPEG_SHARED_LIBRARIES = [
+  "avcodec-62.dll",
+  "avdevice-62.dll",
+  "avfilter-11.dll",
+  "avformat-62.dll",
+  "avutil-60.dll",
+  "swresample-6.dll",
+  "swscale-9.dll",
+];
+
+const ffmpegPlatforms: Record<string, { dist: string; ext: "tar.xz" | "zip"; shared?: boolean }> = {
+  "x86_64-pc-windows-msvc": { dist: "win64", ext: "zip", shared: true },
+  "aarch64-pc-windows-msvc": { dist: "winarm64", ext: "zip", shared: true },
   "x86_64-unknown-linux-gnu": { dist: "linux64", ext: "tar.xz" },
   "aarch64-unknown-linux-gnu": { dist: "linuxarm64", ext: "tar.xz" },
 };
@@ -108,12 +118,17 @@ async function fetchServer() {
 }
 
 async function fetchFfmpegTools(triple: string, exe: string) {
-  const outputs = ["ffmpeg", "ffprobe"].map((tool) => join(binDir, `${tool}-${triple}${exe}`));
+  const platform = ffmpegPlatforms[triple];
+  if (!platform) throw new Error(`No ffmpeg build to download for target ${triple}; set FFMPEG_DIR instead`);
+  const tools = ["ffmpeg", "ffprobe"];
+  const libraries = platform.shared ? FFMPEG_SHARED_LIBRARIES : [];
+  const outputs = [
+    ...tools.map((tool) => join(binDir, `${tool}-${triple}${exe}`)),
+    ...libraries.map((library) => join(ffmpegLibDir, library)),
+  ];
   if (outputs.every((out) => existsSync(out)) && !force) return console.log("ffmpeg: already present");
 
-  const platform = ffmpegPlatforms[triple];
-  if (!platform) throw new Error(`No static ffmpeg build for target ${triple}; set FFMPEG_DIR instead`);
-  const name = `ffmpeg-n${FFMPEG_BRANCH}-latest-${platform.dist}-gpl-${FFMPEG_BRANCH}`;
+  const name = `ffmpeg-n${FFMPEG_BRANCH}-latest-${platform.dist}-gpl-${platform.shared ? "shared-" : ""}${FFMPEG_BRANCH}`;
   const archive = `${name}.${platform.ext}`;
 
   console.log(`ffmpeg: downloading ${archive}`);
@@ -122,8 +137,9 @@ async function fetchFfmpegTools(triple: string, exe: string) {
     checksumFrom(`${FFMPEG_RELEASES}/checksums.sha256`, archive),
   ]);
   if (!expected || expected !== sha256(data)) throw new Error(`Checksum mismatch for ${archive}`);
-  await extract(data, archive, ["ffmpeg", "ffprobe"].map((tool) => `${name}/bin/${tool}${exe}`), outputs);
-  console.log(`ffmpeg: ${archive} -> ${binDir}`);
+  if (libraries.length) await mkdir(ffmpegLibDir, { recursive: true });
+  await extract(data, archive, [...tools.map((tool) => tool + exe), ...libraries].map((file) => `${name}/bin/${file}`), outputs);
+  console.log(`ffmpeg: ${archive} -> ${binDir}${libraries.length ? ` and ${ffmpegLibDir}` : ""}`);
 }
 
 async function copyFfmpegTools(triple: string, exe: string) {
@@ -180,10 +196,12 @@ async function fetchLibmpv(triple: string) {
 }
 
 const triple = await hostTriple();
-const exe = triple.includes("windows") ? ".exe" : "";
+const windows = triple.includes("windows");
+const exe = windows ? ".exe" : "";
+const downloadFfmpeg = windows || process.argv.includes("--download-ffmpeg");
 await mkdir(binDir, { recursive: true });
 await mkdir(resDir, { recursive: true });
 await fetchNode(triple, exe);
 await fetchServer();
 await (downloadFfmpeg ? fetchFfmpegTools(triple, exe) : copyFfmpegTools(triple, exe));
-if (triple.includes("windows") && !process.env.MPV_LIB_DIR) await fetchLibmpv(triple);
+if (windows && !process.env.MPV_LIB_DIR) await fetchLibmpv(triple);

@@ -38,22 +38,29 @@ fn link_libmpv() {
 }
 
 fn link_downloaded_libmpv() {
-    let dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("libmpv");
+    let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let dir = manifest_dir.join("libmpv");
+    let ffmpeg_dir = manifest_dir.join("ffmpeg");
     println!("cargo:rerun-if-changed={}", dir.display());
+    println!("cargo:rerun-if-changed={}", ffmpeg_dir.display());
     if !dir.join("mpv.lib").exists() {
         println!("cargo:warning=libmpv is missing from {}, so run `bun run sidecars`", dir.display());
         return;
     }
     println!("cargo:rustc-link-search=native={}", dir.display());
     copy_dll_next_to_exe(&dir.join(WINDOWS_LIBMPV_DLL));
+    let ffmpeg_dlls = std::fs::read_dir(&ffmpeg_dir).into_iter().flatten().flatten().map(|entry| entry.path());
+    for dll in ffmpeg_dlls.filter(|path| path.extension().is_some_and(|ext| ext == "dll")) {
+        copy_dll_next_to_exe(&dll);
+    }
 }
 
 fn copy_dll_next_to_exe(dll: &Path) {
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
-    let Some(profile_dir) = out_dir.ancestors().nth(3) else {
+    let (Some(profile_dir), Some(name)) = (out_dir.ancestors().nth(3), dll.file_name()) else {
         return;
     };
-    let target = profile_dir.join(WINDOWS_LIBMPV_DLL);
+    let target = profile_dir.join(name);
     let size = |path: &Path| std::fs::metadata(path).map(|m| m.len()).ok();
     if size(&target) != size(dll) {
         if let Err(err) = std::fs::copy(dll, &target) {
