@@ -39,8 +39,6 @@ jobs:
         include:
           - arch: aarch64
             runner: macos-15
-          - arch: x86_64
-            runner: macos-15-intel
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     steps:
@@ -203,8 +201,8 @@ jobs:
             platforms=$(jq --arg key "$1" --arg url "$base/$2" --rawfile signature "artifacts/$2.sig" \
               '. + {($key): {signature: ($signature | rtrimstr("\n")), url: $url}}' <<<"$platforms")
           }
+          add "darwin-aarch64" "${ASSET_PREFIX}-macos-aarch64.app.tar.gz"
           for arch in aarch64 x86_64; do
-            add "darwin-$arch" "${ASSET_PREFIX}-macos-$arch.app.tar.gz"
             add "linux-$arch-appimage" "${ASSET_PREFIX}-linux-$arch.AppImage"
             add "linux-$arch-deb" "${ASSET_PREFIX}-linux-$arch.deb"
           done
