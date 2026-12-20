@@ -33,4 +33,4 @@ bun run build
 
 ## Status
 
-macOS (Apple Silicon) and Linux work. Windows support is experimental.
+macOS and Linux work. Windows support is experimental.
