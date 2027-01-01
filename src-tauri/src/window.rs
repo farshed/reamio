@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -127,11 +128,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>>
             report_app_state(&app, *focused);
         }
         WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) => {
-            let urls: Vec<String> = paths
-                .iter()
-                .filter_map(|p| Url::from_file_path(p).ok())
-                .map(String::from)
-                .collect();
+            let urls: Vec<String> = paths.iter().map(|p| dropped_file_url(p)).collect();
             transport::emit(&app, "dragdrop", urls);
         }
         _ => {}
@@ -286,6 +283,16 @@ fn initial_size<R: Runtime>(app: &AppHandle<R>) -> (f64, f64) {
     let width = (available.width * 0.8).min(MAX_INITIAL_SIZE.0).max(MIN_SIZE.0);
     let height = (available.height * 0.8).min(MAX_INITIAL_SIZE.1).max(MIN_SIZE.1);
     (width, height)
+}
+
+// The web UI percent-encodes dropped names again, so it needs plain file URLs like the Qt shell sent.
+fn dropped_file_url(path: &Path) -> String {
+    let path = path.to_string_lossy().replace('\\', "/");
+    if path.starts_with('/') {
+        format!("file://{path}")
+    } else {
+        format!("file:///{path}")
+    }
 }
 
 fn host_of(url: &Url) -> String {
